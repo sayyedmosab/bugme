@@ -1,0 +1,10 @@
+# Ignored by request: large article asset bundle (audio/video/html)
+att/article-assets/
+
+# Common Node/Vite ignores
+node_modules/
+dist/
+/.cache
+.env
+.env.local
+.DS_Store
