@@ -1,21 +1,23 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { TwinLifePage as TwinXperiencePage } from './TwinXperiencePage';
 import { SimpleToggle as Toggle } from '../components/ui/simple-toggle';
-import LoginPage from './LoginPage';
 
-export default function WelcomeEntry() {  const [showLogin, setShowLogin] = useState(false);
-  const [canSkip, setCanSkip] = useState(false);
+export default function WelcomeEntry() {
+  const [showExperience, setShowExperience] = useState(false);
   const [language, setLanguage] = useState<'en' | 'ar'>('en');
 
   useEffect(() => {
     const seen = localStorage.getItem('josoor_seen_cube') === 'true';
-    if (seen) setCanSkip(true);
-    else setTimeout(() => setCanSkip(true), 3000);
+    if (seen) {
+      setShowExperience(true);
+    } else {
+      const timer = setTimeout(() => {
+        localStorage.setItem('josoor_seen_cube', 'true');
+        setShowExperience(true)
+      }, 4000);
+      return () => clearTimeout(timer);
+    }
   }, []);
-
-  const handleSkip = () => {
-    localStorage.setItem('josoor_seen_cube', 'true');
-    setShowLogin(true);
-  };
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const handleIframeLoad = () => {
@@ -41,45 +43,51 @@ export default function WelcomeEntry() {  const [showLogin, setShowLogin] = useS
     doc.head.appendChild(style);
   };
 
-  const handleLanguageChange = (next?: 'en' | 'ar') => {
-    // Compute next language
-    const nextLang = next || (language === 'en' ? 'ar' : 'en');
-
+  const handleLanguageChange = (lang: 'en' | 'ar') => {
+    setLanguage(lang);
     try {
-      localStorage.setItem('josoor_language', nextLang);
+      localStorage.setItem('josoor_language', lang);
     } catch {}
-    document.documentElement.lang = nextLang;
-    document.documentElement.dir = nextLang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
 
-    setLanguage(nextLang);
-
-    // If the iframe currently hosts the experience, instruct it to switch language instead of swapping pages.
-    const iframe = iframeRef.current;
-    try {
-      const src = iframe?.src || '';
-      if (src.includes('/experience')) {
-        iframe?.contentWindow?.postMessage({ type: 'set-language', language: nextLang }, '*');
-        return;
-      }
-    } catch (_) {}
-
-    // Otherwise, update the Rubiks iframe source to the selected language
-    if (iframe) {
-      iframe.src = nextLang === 'ar' ? '/cube/index-ar.html' : '/cube/index.html';
+    if (iframeRef.current) {
+      iframeRef.current.src = lang === 'ar' ? '/cube/index-ar.html' : '/cube/index.html';
     }
   };
 
+  if (showExperience) {
+    return <TwinXperiencePage isAuthenticated={false} language={language} onLanguageChange={handleLanguageChange} />;
+  }
+
   return (
-    // Render the Rubiks iframe edge-to-edge. Header and controls are moved into the standalone Rubiks HTML.
-    <div style={{ height: '100vh', margin: 0, padding: 0 }}>
+    <div style={{ height: '100vh', margin: 0, padding: 0, position: 'relative' }}>
+      <div style={{ position: 'absolute', top: '20px', right: '20px', zIndex: 10 }}>
+        <div className="flex items-center gap-2">
+          <span className={`text-sm transition-opacity ${language === 'en' ? 'opacity-100 font-semibold text-white' : 'opacity-50 text-gray-300'}`}>
+            EN
+          </span>
+          <Toggle
+            pressed={language === 'ar'}
+            onPressedChange={(isAr: boolean) => {
+              handleLanguageChange(isAr ? 'ar' : 'en');
+            }}
+            aria-label="Toggle language"
+            className="language-toggle"
+          />
+          <span className={`text-sm transition-opacity ${language === 'ar' ? 'opacity-100 font-semibold text-white' : 'opacity-50 text-gray-300'}`}>
+            ع
+          </span>
+        </div>
+      </div>
       <iframe
-          ref={iframeRef}
-          onLoad={handleIframeLoad}
-          src={language === 'ar' ? '/cube/index-ar.html' : '/cube/index.html'}
-          title="Rubik's Cube Animation"
-          className="rubiks-iframe interactive"
-          style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
-        />
+        ref={iframeRef}
+        onLoad={handleIframeLoad}
+        src={language === 'ar' ? '/cube/index-ar.html' : '/cube/index.html'}
+        title="Rubik's Cube Animation"
+        className="rubiks-iframe interactive"
+        style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
+      />
     </div>
   );
 }
